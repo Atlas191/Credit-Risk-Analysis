@@ -5,8 +5,9 @@ An end-to-end machine learning web application that evaluates consumer loan appl
 **Live Demo:** [credit-risk-analysis-wb8h.onrender.com](https://credit-risk-analysis-wb8h.onrender.com)  
 **Interactive API Docs:** `/docs` (Swagger UI) · `/health` · `/openapi.json`
 
-<!-- Uncomment the line below once you add your screenshot to docs/preview.png -->
-<!-- ![Credit Ledger UI Preview](docs/preview.png) -->
+## Preview
+
+![Credit Ledger UI Preview](docs/preview.png)
 
 ---
 
