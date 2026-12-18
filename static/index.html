@@ -55,7 +55,7 @@
         <label for="person_income">Annual income</label>
         <div class="field">
           <span class="unit unit--prefix">₹</span>
-          <input type="number" id="person_income" name="person_income" min="0" step="1000" value="600000" required />
+          <input type="number" id="person_income" name="person_income" min="1" step="1000" value="600000" required />
         </div>
       </div>
 
@@ -116,7 +116,7 @@
         <label for="loan_amnt">Loan amount</label>
         <div class="field">
           <span class="unit unit--prefix">₹</span>
-          <input type="number" id="loan_amnt" name="loan_amnt" min="0" step="500" value="100000" required />
+          <input type="number" id="loan_amnt" name="loan_amnt" min="1" step="500" value="100000" required />
         </div>
       </div>
 
@@ -208,6 +208,17 @@
         </dl>
       </div>
 
+    </div>
+
+    <div class="drivers" id="driversSection" hidden>
+      <div class="drivers__head">
+        <span class="drivers__title">Key risk drivers (SHAP)</span>
+        <span class="drivers__legend">
+          <span class="legend-item legend-item--down">decreases risk</span>
+          <span class="legend-item legend-item--up">increases risk</span>
+        </span>
+      </div>
+      <ul class="drivers__list" id="driversList"></ul>
     </div>
   </section>
 

@@ -1,9 +1,12 @@
 # Credit Ledger — Explainable Credit Risk Assessment
 
-An end-to-end machine learning web application that evaluates consumer loan applications and predicts default probability in real time. It combines a **calibrated XGBoost classification pipeline** (with **SHAP** explainability in the modeling workflow), a **FastAPI** inference service, and a custom underwriting-desk web UI deployed on **Render**.
+An end-to-end machine learning web application that evaluates consumer loan applications and predicts default probability in real time. It combines a **calibrated XGBoost classification pipeline**, **live per-applicant TreeSHAP feature explanations**, a **FastAPI** inference service, and a custom underwriting-desk web UI deployed on **Render**.
 
 **Live Demo:** [credit-risk-analysis-wb8h.onrender.com](https://credit-risk-analysis-wb8h.onrender.com)  
-**Interactive API Docs:** `/docs` (Swagger UI) · `/openapi.json`
+**Interactive API Docs:** `/docs` (Swagger UI) · `/health` · `/openapi.json`
+
+<!-- Uncomment the line below once you add your screenshot to docs/preview.png -->
+<!-- ![Credit Ledger UI Preview](docs/preview.png) -->
 
 ---
 
@@ -12,8 +15,8 @@ An end-to-end machine learning web application that evaluates consumer loan appl
 - **Leakage-Free Scikit-Learn Pipeline:** End-to-end `ColumnTransformer` + `Pipeline` bundling median/constant imputation and one-hot encoding directly with the classifier so training and production inference share identical preprocessing.
 - **Imbalanced Classification & Tuning:** Handled a ~3.63:1 class imbalance (`scale_pos_weight`) and tuned XGBoost across 750 fits (`RandomizedSearchCV`, 150 candidates × 5-fold `StratifiedKFold`) optimizing Precision-Recall AUC (`average_precision`).
 - **Probability Calibration:** Wrapped the tuned pipeline in `CalibratedClassifierCV` (Platt scaling / `sigmoid`, 5-fold CV) so predicted risk scores reflect true empirical default probabilities rather than uncalibrated margin outputs.
-- **Model Explainability (SHAP):** Global feature importance (`summary_plot`) and applicant-level local explanations (`waterfall`) using `shap.TreeExplainer` in `Credit_Risk.ipynb`.
-- **Production-Ready Serving:** FastAPI async `lifespan` model loading, strict Pydantic request validation, animated risk gauge + threshold indicator UI, and reproducible Render Blueprint deployment (`render.yaml`).
+- **Live Explainability (TreeSHAP):** `POST /predict` computes exact TreeSHAP feature contributions (`pred_contribs=True`) averaged across all 5 calibrated CV folds, grouped back to the 11 original inputs, and displayed as diverging risk-driver bars in the UI (plus global `summary_plot` and `waterfall` plots in `Credit_Risk.ipynb`).
+- **Production-Ready Serving:** FastAPI async `lifespan` model loading, `GET /health` readiness endpoint, bounded Pydantic v2 request validation, animated risk gauge + threshold indicator UI, and reproducible Render Blueprint deployment (`render.yaml`).
 
 ---
 
@@ -23,9 +26,9 @@ An end-to-end machine learning web application that evaluates consumer loan appl
 ┌─────────────────────────────┐         POST /predict (JSON)         ┌───────────────────────────────────┐
 │   Underwriting Web UI       │ ───────────────────────────────────► │   FastAPI Application (main.py)   │
 │   static/index.html         │                                      │   - Lifespan startup model load   │
-│   static/style.css          │ ◄─────────────────────────────────── │   - Pydantic input validation     │
-│   static/script.js          │   { default_probability, threshold,  │   - StaticFiles mounted at /      │
-└─────────────────────────────┘     default_prediction, Result }     └─────────────────┬─────────────────┘
+│   static/style.css          │ ◄─────────────────────────────────── │   - Bounded Pydantic validation   │
+│   static/script.js          │   { default_probability, threshold,  │   - GET /health & StaticFiles /   │
+└─────────────────────────────┘     Result, contributions[] }        └─────────────────┬─────────────────┘
                                                                                        │
                                                                                        ▼
                                                                      ┌───────────────────────────────────┐
@@ -82,7 +85,7 @@ Evaluated with **5-Fold Stratified Cross-Validation** and on the held-out test s
 
 ```text
 Credit-Risk/
-├── main.py                    # FastAPI app, lifespan model loader, /predict endpoint & static mount
+├── main.py                    # FastAPI app, /health, /predict + TreeSHAP contributions & static mount
 ├── credit_risk_model.pkl      # Serialized CalibratedClassifierCV (ColumnTransformer + XGBoost)
 ├── best_threshold.pkl         # Persisted classification decision threshold (~0.6952)
 ├── Credit_Risk.ipynb          # EDA, cleaning, CV, RandomizedSearchCV, calibration & SHAP notebook
@@ -94,7 +97,7 @@ Credit-Risk/
 └── static/
     ├── index.html             # Underwriting form, verdict gauge UI & favicon/meta tags
     ├── style.css              # Dark editorial theme tokens & responsive layout
-    ├── script.js              # Ratio auto-calculation, /predict fetch & gauge animations
+    ├── script.js              # Ratio auto-calculation, /health check, /predict fetch & driver bars
     ├── favicon.svg            # Vector brand icon
     ├── favicon.ico            # Multi-size browser favicon (16/32/48px)
     ├── favicon-48x48.png      # Search-engine / high-DPI icon
@@ -131,7 +134,12 @@ Open `http://127.0.0.1:8000` for the web interface or `http://127.0.0.1:8000/doc
 
 ---
 
-## API Usage (`POST /predict`)
+## API Usage (`GET /health` & `POST /predict`)
+
+```bash
+# Check service and model readiness
+curl https://credit-risk-analysis-wb8h.onrender.com/health
+```
 
 ```bash
 curl -X POST https://credit-risk-analysis-wb8h.onrender.com/predict \
@@ -154,10 +162,26 @@ curl -X POST https://credit-risk-analysis-wb8h.onrender.com/predict \
 **Sample Response:**
 ```json
 {
-  "default_probability": 0.0412,
+  "default_probability": 0.023485257040054722,
   "default_prediction": 0,
   "threshold": 0.6951976431239382,
-  "Result": "Low Risk"
+  "Result": "Low Risk",
+  "contributions": [
+    {
+      "feature": "person_income",
+      "label": "Annual income",
+      "value": 600000.0,
+      "impact": -2.1272,
+      "direction": "decreases_risk"
+    },
+    {
+      "feature": "loan_percent_income",
+      "label": "Loan as % of income",
+      "value": 0.17,
+      "impact": -0.9317,
+      "direction": "decreases_risk"
+    }
+  ]
 }
 ```
 
